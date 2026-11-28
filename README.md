@@ -98,7 +98,8 @@ qa/run.js                     QC runner: logic tests, static audit, and browser 
 qa/unit.test.js               Day counting, saved data, and export tests (no dependencies)
 qa/audit.js                   Checks files, cache list, CSP, map, and search data against each other
 qa/browser.test.js            Playwright tests of the real page, including offline and phone widths
-.claude/agents/qc-bug-hunter.md   QC & Bug Hunter: on-demand Claude Code agent that runs seven checks and writes a report
+.claude/agents/qc.md              QC: on-demand Claude Code agent that runs five checks and writes a report
+.claude/agents/bug-hunter.md      Bug Hunter: on-demand Claude Code agent that runs three checks and writes a report
 .github/workflows/qc.yml      Runs QC on every pull request to prod
 ```
 
@@ -140,7 +141,7 @@ node qa/run.js
 
 The browser tests need Playwright once: `cd qa && npm install && npx playwright install chromium`. Use `node qa/run.js --quick` to skip them. The same checks run on every pull request to `prod`.
 
-In Claude Code, ask for a QC pass to run the **QC & Bug Hunter** agent (`.claude/agents/qc-bug-hunter.md`). It runs the suite, then works through seven checks: display and accessibility, day counting, Schengen rule changes, saved data and exports, offline and security, edge cases, and whether this README matches the behavior. It never edits files. Its report opens with a tl;dr of what is working, what is not, and what you need to do, then a "Fix these first" list and one section per check. Each finding has a severity, a confidence level, steps, expected and actual results, and a screenshot or source. The report is published as a private "Schengen Calculator QC Report" page, in the same layout as the Points Calculator QC Report. Name checks by number to run only those, for example "QC checks 2 and 3".
+In Claude Code, ask for a QC pass to run the **QC** agent (`.claude/agents/qc.md`), or a bug hunt to run the **Bug Hunter** agent (`.claude/agents/bug-hunter.md`). Both run the suite first and never edit files. QC works through five checks: display and accessibility, day counting, Schengen rule changes, saved data and exports, and whether this README matches the behavior. Bug Hunter works through three: offline and security, edge cases, and a code review. Each report opens with a tl;dr of what is working, what is not, and what you need to do, then a "Fix these first" list and one section per check. Each finding has a severity, a confidence level, steps, expected and actual results, and a screenshot or source. The reports are published as private "Schengen Calculator QC Report" and "Schengen Calculator Bug Hunt Report" pages, in the same layout as the Points Calculator QC Report. Name checks by number to run only those, for example "QC checks 2 and 3".
 
 ## Making changes
 
@@ -225,7 +226,7 @@ These need the site owner's accounts or approval.
 - [x] Footer note on ETIAS and Cyprus's planned joining date
 - [x] Sitemap submitted to Google Search Console and Bing Webmaster Tools
 - [x] Tested on real devices: Safari, Firefox, iPhone, and Android
-- [x] QC suite, QC & Bug Hunter agent, and QC on every pull request
+- [x] QC suite, QC and Bug Hunter agents, and QC on every pull request
 - [x] Privacy page, linked from the footer
 - [x] Dates, times, and numbers shown in the device's own format
 - [x] One shared country list and versioned saved data with automatic upgrades
