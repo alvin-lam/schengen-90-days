@@ -19,13 +19,15 @@ agent's job, so leave it out.
   step.
 - `docs/js/countries.js`: the one list of the 29 Schengen countries. Each
   entry has `code` (ISO alpha-2, stored in saved trips, must never change),
-  `name`, `native`, `flag` and `colors` (`primary`, `map`, `stripe`).
+  `code3` (ISO alpha-3), `aliases` (other searchable names), `name`,
+  `native`, `flag` and `colors` (`primary`, `map`, `stripe`).
 - `docs/js/calc.js`: day counting. Dates are UTC day numbers.
   `daysInWindow(trips, checkDate)` counts the distinct days inside the 180
   days ending on and including the check date. Entry and exit days both
   count, and overlapping trips count once. `statusFor` maps totals to
   green (0 to 45), yellow (46 to 60), red (61 to 90) and black (91 or more).
-  `upgradeSaved` brings old saves to version 2.
+  `upgradeSaved` brings version 1 and version 2 saves to version 3 and
+  keeps at most `MAX_TRIPS` (1,000) trips.
 - `docs/js/export.js`: CSV, JSON and TXT exports.
 - `docs/js/app.js`: the page. Trips, the check date, the summary, the map,
   map downloads (SVG, PNG, JPG), sharing, menus, the Appearance panel and
@@ -40,8 +42,11 @@ agent's job, so leave it out.
   `data-country="XX"`), the footer with "Rules last checked", the CSP meta
   tag and the structured data. `docs/privacy.html` is the privacy page.
 - Saved data lives in `localStorage` under `schengen-90-180-trips` as
-  `{ version: 2, trips: [{ id, country, entry, exit }] }`. Mode and scheme
-  use `schengen-theme` and `schengen-scheme`.
+  `{ version: 3, trips: [{ id, country, entry, exit, ongoing }] }`.
+  `ongoing` is `true` for a trip the traveler is still on, and its `exit` is
+  kept but not counted. Mode and scheme use `schengen-theme` and
+  `schengen-scheme`, and the banner's 24-hour Close uses
+  `schengen-install-dismissed`.
 - `qa/`: the automated suite. `node qa/run.js` runs the logic tests in five
   time zones, the static audit (`qa/audit.js`) and the Playwright browser
   tests, and writes `qa/report.txt`.
@@ -89,7 +94,10 @@ for:
 - each flag scheme: button text contrast below 4.5:1, or map shading that
   cannot be told apart from unvisited countries;
 - keyboard use: every control reachable with Tab, menus that open with the
-  arrow keys and close with Escape, focus returning to the right place, and
+  arrow keys and close with Escape, the country field working as a
+  searchable list (name, native name, two- and three-letter codes, names
+  typed without accents, Enter to pick, Escape to close, and leaving the
+  field with ambiguous text), focus returning to the right place, and
   focus not dropping to the top of the page after Remove or Clear;
 - controls without an accessible name, and live regions that do not
   announce changes.
@@ -105,7 +113,10 @@ each one through the real page by filling the form. Include:
 - overlapping trips, duplicate trips, and two trips sharing a border day;
 - a leap day, and the weeks when EU clocks change in March and October;
 - a 90-day stay followed by check dates that roll days off one at a time;
-- totals of exactly 45, 46, 60, 61, 90 and 91 days, with the status at each.
+- totals of exactly 45, 46, 60, 61, 90 and 91 days, with the status at each;
+- trips marked "Still in the Schengen Area": they count through the check
+  date, a trip that starts after the check date counts nothing, and
+  unticking the box brings back the departure date that was kept.
 Repeat a sample with the browser set to `Pacific/Kiritimati`,
 `Pacific/Pago_Pago` and `America/Los_Angeles` (the Playwright `timezoneId`
 option). The total must not change, and the default check date must be
@@ -117,8 +128,10 @@ Check what official sources publish today against the site. Prefer the
 European Commission (home-affairs.ec.europa.eu, travel-europe.europa.eu)
 and each country's own government sites.
 - **Members**: a country joined or left the Schengen Area, or a date for
-  joining was set (Cyprus is working toward it). Compare with
-  `countries.js`, the map, the footer and the README.
+  joining was set or changed. Compare with `countries.js`, the map, the
+  footer and the README. The footer and README say Cyprus aims to join on
+  1 July 2027: check that this target date is still what official sources
+  say.
 - **Not included**: the footer's reasons for leaving out Cyprus, Ireland and
   the microstates are still true.
 - **The 90/180 rule**: the rule itself, or how entry and exit days count,
@@ -133,17 +146,20 @@ you report. If a site blocks automated visits, list it under "Could not
 verify" and do not guess.
 
 ### 4. Saved data and exports
-- Trips, mode and scheme survive a reload.
+- Trips (including the "Still in the Schengen Area" box), mode and scheme
+  survive a reload.
 - A version 1 save (a plain list with English country names) upgrades to
-  version 2 with codes, and unknown names become an empty choice.
-- Corrupt and hostile saves: invalid JSON, `null`, numbers, strings, a
-  `trips` value that is not a list, non-string dates, huge lists, and
-  country values such as `__proto__`, `constructor` and `toString`. The page
-  must load, keep every trip it can, and store only strings.
-- Blocked storage: the page still works for the visit.
+  version 3 with codes, and unknown names become an empty choice. A
+  version 2 save (no `ongoing` field) upgrades to version 3 with `ongoing`
+  set to `false` and every trip kept.
+- The 1,000-trip limit: at 1,000 trips the Add trip button turns off and
+  the limit note (`#trip-limit`) shows, and a valid save with more than
+  1,000 trips loads only the first 1,000.
 - CSV, JSON and TXT downloads: the file names use the check date, the CSV
   has a byte order mark and parses back to the same cells, the JSON parses,
-  and every total matches the page.
+  and every total matches the page. A trip the traveler is still on is
+  marked: a "Still in Schengen" column in CSV, `"stillInSchengen": true` in
+  JSON, and "(still in the Schengen Area)" in TXT.
 - Map downloads in SVG, PNG and JPG: the file opens, is not blank, uses the
   colors on screen, and the SVG makes no outside requests.
 - The share menu links and the share text match the totals on the page.
@@ -153,11 +169,15 @@ verify" and do not guess.
 
 ### 5. README matches behavior
 Read `README.md` and test each concrete claim it makes about behavior: the
-country list and labels, how days count, the status table, the lawyer
-notice, the map and its dots, download and share options, export formats,
-date and number formats, the Appearance panel, installing and offline use,
-the banner's 24-hour Close, the footer contents, privacy, and the security
-rules. Report each claim that no longer matches, with the README line and
+country list and labels, the country search, how days count, the "Still
+in the Schengen Area" option, the 1,000-trip limit, the check date moving
+to the next day at midnight and the 1900 to 2999 year range, the status
+table, the lawyer notice, the map and its dots, download and share
+options, export formats and their still-in-Schengen markers, date and
+number formats, trips syncing between open tabs, the Appearance panel,
+installing and offline use, the banner's 24-hour Close, the footer
+contents (including the ETIAS and Cyprus note and the Travel Tools links),
+privacy, and the security rules. Report each claim that no longer matches, with the README line and
 what the site actually does.
 
 ## Evidence

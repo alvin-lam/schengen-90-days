@@ -18,13 +18,15 @@ agent's job, so leave it out unless a bug you found depends on it.
   step.
 - `docs/js/countries.js`: the one list of the 29 Schengen countries. Each
   entry has `code` (ISO alpha-2, stored in saved trips, must never change),
-  `name`, `native`, `flag` and `colors` (`primary`, `map`, `stripe`).
+  `code3` (ISO alpha-3), `aliases` (other searchable names), `name`,
+  `native`, `flag` and `colors` (`primary`, `map`, `stripe`).
 - `docs/js/calc.js`: day counting. Dates are UTC day numbers.
   `daysInWindow(trips, checkDate)` counts the distinct days inside the 180
   days ending on and including the check date. Entry and exit days both
   count, and overlapping trips count once. `statusFor` maps totals to
   green (0 to 45), yellow (46 to 60), red (61 to 90) and black (91 or more).
-  `upgradeSaved` brings old saves to version 2.
+  `upgradeSaved` brings version 1 and version 2 saves to version 3 and
+  keeps at most `MAX_TRIPS` (1,000) trips.
 - `docs/js/export.js`: CSV, JSON and TXT exports.
 - `docs/js/app.js`: the page. Trips, the check date, the summary, the map,
   map downloads (SVG, PNG, JPG), sharing, menus, the Appearance panel and
@@ -39,8 +41,10 @@ agent's job, so leave it out unless a bug you found depends on it.
   `data-country="XX"`), the footer with "Rules last checked", the CSP meta
   tag and the structured data. `docs/privacy.html` is the privacy page.
 - Saved data lives in `localStorage` under `schengen-90-180-trips` as
-  `{ version: 2, trips: [{ id, country, entry, exit }] }`. Mode and scheme
-  use `schengen-theme` and `schengen-scheme`.
+  `{ version: 3, trips: [{ id, country, entry, exit, ongoing }] }`.
+  `ongoing` is `true` for a trip the traveler is still on. Mode and scheme
+  use `schengen-theme` and `schengen-scheme`, and the banner's 24-hour
+  Close uses `schengen-install-dismissed`.
 - `qa/`: the automated suite. `node qa/run.js` runs the logic tests in five
   time zones, the static audit (`qa/audit.js`) and the Playwright browser
   tests, and writes `qa/report.txt`.
@@ -72,9 +76,11 @@ console error, CSP or Trusted Types violation, and failed request.
 ### 1. Offline, security and search data
 - Load the page, wait for the service worker, go offline and reload. The
   page, the privacy page, the fonts and saved trips must all work.
-- Every file a page loads is in `SHELL`, every `SHELL` entry exists, and
-  `CACHE` was raised if a cached file changed since `prod`.
-- The CSP in both pages matches the README's Cloudflare rule. No inline
+- Every file a page loads is in `SHELL`, every `SHELL` entry exists, no
+  `SHELL` entry is left that nothing loads any more (such as an old icon),
+  and `CACHE` was raised if a cached file changed since the last release.
+- The CSP in both pages matches the README's Cloudflare rule, except
+  `frame-ancestors 'none'`, which works only as a header. No inline
   scripts or styles, no `innerHTML` or other HTML string sinks, and no
   Trusted Types policy other than `schengen-sw`.
 - The page makes no requests to other sites.
@@ -90,7 +96,16 @@ check date cleared, far in the past, or far in the future; years such as
 0099 and 9999 typed by hand; changing a trip's country after the map has
 shaded it; removing the first, middle and last trip; Clear all, including
 the four-second reset; adding many trips quickly; two tabs editing at once;
-the page left open past midnight; and the browser back button. Flag crashes,
+the page left open past midnight; and the browser back button. Also try
+corrupt and hostile saves (invalid JSON, `null`, numbers, strings, a
+`trips` value that is not a list, non-string dates, more than 1,000 trips,
+and country values such as `__proto__`, `constructor` and `toString`), and
+blocked storage: the page must load, keep every trip it can and store only
+strings. Try the "Still in the Schengen Area" box ticked and unticked with
+and without a departure date, on a trip that starts after the check date,
+and with a past check date; adding a trip past 1,000, and two tabs that
+together go over 1,000; and the country field with ambiguous text when it
+loses focus and with input such as `__proto__`. Flag crashes,
 console errors, `NaN`, negative totals, stale values left from an earlier
 choice, and inputs that should be rejected but are not.
 
@@ -107,7 +122,7 @@ line and the input that would.
 
 Save a screenshot for each display or behavior finding, as PNG at
 `deviceScaleFactor: 2`. Save them in the evidence folder the request names.
-If none is named, use `qc-evidence/` inside the caller's scratchpad or, failing
+If none is named, use `bug-hunt-evidence/` inside the caller's scratchpad or, failing
 that, a new folder from `mktemp -d`. Never delete the evidence folder in
 cleanup. Name each file after its finding, for example
 `remove-focus-lost.png`.
@@ -126,18 +141,18 @@ One line each: the run date, the branch and commit tested, and the
 ### tl;dr
 Three lists, written for the site owner, not a developer.
 - **What is working**: 5 to 7 bullets, each with a number where possible,
-  for example "18 of 18 counting scenarios matched the hand count".
+  for example "0 crashes across 40 edge cases".
 - **What is not working**: one bullet per real problem, most harmful first.
   Put the problem in bold, then one plain sentence on what a visitor sees.
 - **What you need to do**: a numbered list of actions only a person can do.
-  Examples: approve fixes, confirm a rule change on an official site, check
-  blocked sources by hand, make a product decision, update the "Rules last
-  checked" date, or merge a pull request. Leave out work the agent or a
+  Examples: approve fixes, make a product decision, check a setting outside
+  the repository (such as the Cloudflare header rule), or merge a pull
+  request. Leave out work the agent or a
   developer session can do alone.
 
 ### Stats
 4 to 6 headline numbers, each with a short label, for example
-"18 / 18 counting scenarios matched" or "2 high-severity bugs".
+"40 edge cases tried" or "2 high-severity bugs".
 
 ### Fix these first
 Up to six findings most likely to give a traveler a wrong day count or lose
@@ -162,7 +177,7 @@ If you discarded a finding after checking it, list it under "Findings
 rejected after checking" with the reason.
 
 ### Could not verify
-Blocked or partial sources, browsers not tested, and anything else left
+Browsers not tested, and anything else left
 unchecked, with the reason.
 
 Write plainly, in short sentences, with no em dashes. Leave out style
