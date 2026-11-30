@@ -377,3 +377,11 @@ test("country search finds English names, official-language names, and codes", (
     assert.equal(first(c.code3), c.code, c.name + " is found by its three-letter code");
   });
 });
+
+test("trip ids do not repeat, even when made in the same moment or repairing a save", () => {
+  const ids = new Set();
+  for (let i = 0; i < 200000; i++) ids.add(C.newTripId());
+  assert.equal(ids.size, 200000);
+  const repaired = C.upgradeSaved({ version: 2, trips: Array.from({ length: 1000 }, () => ({ id: "x", country: "DE", entry: "2026-01-01", exit: "2026-01-01" })) });
+  assert.equal(new Set(repaired.trips.map((t) => t.id)).size, 1000);
+});

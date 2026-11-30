@@ -60,13 +60,21 @@
     list.id = id + "-list";
     input.setAttribute("aria-controls", list.id);
 
+    var flagBadge = field.querySelector(".combo-flag-badge");
+    var status = field.querySelector(".combo-status");
     var current = C.countryByCode(selected) || null;
     var matches = [];
     var active = -1;
 
+    // The field shows "Germany | Deutschland". The flag sits in its own badge
+    // at the end of the field, so a long name never cuts it off on a phone.
+    function shownText() { return current ? current.name + " | " + current.native : ""; }
+
     function show() {
-      input.value = current ? C.countryLabel(current) : "";
+      input.value = shownText();
       input.setAttribute("data-code", current ? current.code : "");
+      flagBadge.textContent = current ? current.flag : "";
+      field.classList.toggle("has-flag", !!current);
     }
 
     function setActive(i) {
@@ -85,12 +93,10 @@
     function open(query) {
       matches = C.searchCountries(query);
       list.replaceChildren();
-      if (!matches.length) {
-        var none = document.createElement("li");
-        none.className = "combo-empty";
-        none.textContent = "No Schengen country matches";
-        list.appendChild(none);
-      }
+      // "No matches" is a status message outside the listbox, so screen
+      // readers announce it and the listbox only ever holds options.
+      status.textContent = matches.length ? "" : "No Schengen country matches";
+      status.hidden = !!matches.length;
       matches.forEach(function (country) {
         var li = document.createElement("li");
         li.id = list.id + "-" + country.code;
@@ -119,8 +125,8 @@
         li.addEventListener("click", function () { pick(country); });
         list.appendChild(li);
       });
-      list.hidden = false;
-      input.setAttribute("aria-expanded", "true");
+      list.hidden = !matches.length;
+      input.setAttribute("aria-expanded", matches.length ? "true" : "false");
       var start = query ? (matches.length ? 0 : -1) : (current ? matches.indexOf(current) : -1);
       active = -1;
       setActive(start);
@@ -129,7 +135,7 @@
     // After typing, leaving the field picks a country only when the text
     // clearly names one: a single match, or an exact code or English name.
     function typedPick() {
-      if (list.hidden || !input.value || input.value === (current ? C.countryLabel(current) : "")) return null;
+      if (!matches.length || !input.value || input.value === shownText()) return null;
       if (matches.length === 1) return matches[0];
       var q = input.value.trim().toLowerCase();
       var top = matches[0];
@@ -139,6 +145,8 @@
 
     function close() {
       list.hidden = true;
+      status.hidden = true;
+      status.textContent = "";
       input.setAttribute("aria-expanded", "false");
       input.removeAttribute("aria-activedescendant");
       active = -1;
@@ -151,23 +159,28 @@
       onPick(country.code);
     }
 
-    input.addEventListener("focus", function () {
-      input.select();
-      open("");
-    });
+    // Focus alone does not open the list, so the list never covers a button
+    // the visitor is about to click again (such as Add trip). A click, typing,
+    // or an arrow key opens it.
+    input.addEventListener("focus", function () { input.select(); });
     input.addEventListener("click", function () { if (list.hidden) open(""); });
     input.addEventListener("input", function () { open(input.value); });
+    // Clicking the list's scrollbar must not take focus from the field.
+    list.addEventListener("mousedown", function (e) { e.preventDefault(); });
     input.addEventListener("keydown", function (e) {
+      // Keys typed while an input method (IME) is composing belong to it.
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         if (list.hidden) { open(""); return; }
         if (!matches.length) return;
         var step = e.key === "ArrowDown" ? 1 : -1;
-        setActive((active + step + matches.length) % matches.length);
+        // From no highlight, Down goes to the first country and Up to the last.
+        setActive(active < 0 ? (step > 0 ? 0 : matches.length - 1) : (active + step + matches.length) % matches.length);
       } else if (e.key === "Enter") {
         if (!list.hidden && matches[active]) { e.preventDefault(); pick(matches[active]); }
       } else if (e.key === "Escape") {
-        if (!list.hidden) { e.preventDefault(); close(); show(); input.select(); }
+        if (!list.hidden || !status.hidden) { e.preventDefault(); close(); show(); input.select(); }
       } else if (e.key === "Tab") {
         var typed = typedPick();
         if (typed) pick(typed);
@@ -185,7 +198,7 @@
       /** Show a country chosen elsewhere, such as in another tab. */
       set: function (code) {
         current = C.countryByCode(code) || null;
-        if (list.hidden) show();
+        if (list.hidden && status.hidden) show();
       }
     };
   }
@@ -206,11 +219,10 @@
   function fillRow(node, trip) {
     var active = document.activeElement;
     function set(el, value) { if (el !== active && el.value !== value) el.value = value; }
-    var country = node.querySelector(".trip-country");
     var entry = node.querySelector(".trip-entry");
     var exit = node.querySelector(".trip-exit");
     var still = node.querySelector(".trip-still");
-    if (country !== active) combos.get(node).set(trip.country);
+    combos.get(node).set(trip.country);
     set(entry, trip.entry || "");
     // A current stay keeps its departure date in storage but shows none.
     set(exit, trip.ongoing ? "" : (trip.exit || ""));
@@ -278,6 +290,15 @@
       var buttons = tripList.querySelectorAll(".btn-remove");
       (buttons[Math.min(pos, buttons.length - 1)] || document.getElementById("add-trip")).focus();
     });
+    // A field skipped while it had focus (because another tab saved) shows
+    // the saved value once focus moves on. Its own change event, if any,
+    // has already saved what was typed.
+    node.addEventListener("focusout", function () {
+      setTimeout(function () {
+        var current = tripById(id);
+        if (current && node.isConnected) fillRow(node, current);
+      }, 0);
+    });
     return node;
   }
 
@@ -295,7 +316,7 @@
    * ones, and move rows only when the order changed.
    */
   function syncRows() {
-    var rows = {};
+    var rows = Object.create(null); // no inherited keys, so any saved id is safe
     Array.prototype.forEach.call(tripList.children, function (node) { rows[node.getAttribute("data-id")] = node; });
     trips.forEach(function (trip, i) {
       var node = rows[trip.id];
@@ -338,7 +359,7 @@
     var reference = checkDate();
     var result = C.daysInWindow(trips, reference);
     var status = C.statusFor(result.total);
-    var position = {};
+    var position = Object.create(null);
     trips.forEach(function (t, i) { position[t.id] = i; });
 
     // A check date that can't be used: say so, and count to today meanwhile.
@@ -411,7 +432,7 @@
 
   // Shade every country that appears in a trip, in the same order as the country list.
   function updateMap() {
-    var chosen = {};
+    var chosen = Object.create(null);
     trips.forEach(function (t) { if (t.country) chosen[t.country] = true; });
     Array.prototype.forEach.call(document.querySelectorAll("#europe-map .map-country"), function (el) {
       el.classList.toggle("visited", !!chosen[el.getAttribute("data-country")]);
@@ -513,11 +534,10 @@
     var data = readSaved();
     if (!data) return;
     resetClear();
-    // The trip being edited here keeps this tab's values.
-    var active = document.activeElement;
-    var row = active && tripList.contains(active) ? active.closest("li") : null;
-    var mine = row ? tripById(row.getAttribute("data-id")) : null;
-    trips = data.trips.map(function (t) { return mine && t.id === mine.id ? mine : t; });
+    // Take the other tab's trips as they are. fillRow leaves alone only the
+    // one field that has focus here; when that field loses focus, it shows
+    // the saved value again unless the visitor changed it.
+    trips = data.trips;
     syncRows();
   });
 
@@ -917,7 +937,7 @@
   function shareText() {
     var reference = checkDate();
     var total = C.daysInWindow(trips, reference).total;
-    var countries = {};
+    var countries = Object.create(null);
     trips.forEach(function (t) { if (t.country) countries[t.country] = true; });
     var n = Object.keys(countries).length;
     if (!trips.length || !n) return "Check your Schengen 90/180 days with this free calculator.";

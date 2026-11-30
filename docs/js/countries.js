@@ -93,7 +93,7 @@
   }
 
   // Every searchable name for each country, folded once.
-  var searchNames = {};
+  var searchNames = Object.create(null);
   COUNTRIES.forEach(function (c) {
     var names = [c.name].concat(c.native.split(" / "), c.aliases || []);
     searchNames[c.code] = names.map(fold);

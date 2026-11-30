@@ -87,7 +87,9 @@ body {
   margin: 0 0 6px;
   text-wrap: balance;
 }
-.privacy-brand a, .privacy-copyright a { text-decoration: none; }
+.privacy-brand a { text-decoration: none; }
+/* Underlined because it sits inside a sentence (see style.css). */
+.privacy-copyright a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .privacy h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 4px; }
 .privacy-app { color: var(--muted); margin: 0; text-wrap: balance; }
 .privacy-updated { color: var(--muted); font-size: .9rem; margin: 4px 0 0; }

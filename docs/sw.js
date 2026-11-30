@@ -3,7 +3,7 @@
  * Network first, so visitors always get the latest version when online;
  * the cached copy is used only when the network is unavailable.
  */
-var CACHE = "schengen-90-180-v76";
+var CACHE = "schengen-90-180-v77";
 var SHELL = [
   "./",
   "index.html",
@@ -22,7 +22,6 @@ var SHELL = [
   "js/install.js",
   "manifest.webmanifest",
   "favicon.ico",
-  "icons/favicon-32.png",
   "icons/tabicon-32.png",
   "icons/tabicon-192.png",
   "icons/icon-150.png",

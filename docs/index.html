@@ -306,8 +306,12 @@
     <li class="trip">
       <div class="field combo">
         <label class="field-label">Country</label>
-        <input type="text" class="trip-country" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search by name or code, like DE or DEU" required>
-        <ul class="combo-list" role="listbox" hidden></ul>
+        <div class="combo-box">
+          <input type="text" class="trip-country" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search by name or code, like DE or DEU" required>
+          <span class="combo-flag-badge" aria-hidden="true"></span>
+        </div>
+        <ul class="combo-list" role="listbox" aria-label="Schengen countries" tabindex="-1" hidden></ul>
+        <p class="combo-status" role="status" hidden></p>
       </div>
       <label class="field">
         <span class="field-label">Entry date</span>

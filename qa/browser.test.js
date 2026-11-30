@@ -389,7 +389,8 @@ test("the country field searches by name, official-language name, and code", asy
   assert.match(await top("deu"), /-DE$/);
   assert.match(await top("ελλάδα"), /-GR$/);
   await field.fill("zzz");
-  assert.equal(await page.locator(".combo-empty").count(), 1);
+  assert.equal(await page.locator(".combo-status").textContent(), "No Schengen country matches");
+  assert.equal(await page.locator(".combo-status").getAttribute("role"), "status", "no matches is announced");
   await field.fill("sv");
   await field.press("ArrowDown");
   await field.press("Enter");
@@ -403,6 +404,49 @@ test("the country field searches by name, official-language name, and code", asy
   assert.equal(await field.getAttribute("data-code"), "NL", "tabbing away after an exact code picks it");
   const stored = JSON.parse(await page.evaluate(() => localStorage.getItem("schengen-90-180-trips")));
   assert.equal(stored.trips[0].country, "NL");
+});
+
+test("a second click on Add trip adds a trip instead of picking a country", async (t) => {
+  const { page } = await open(t);
+  await page.click("#add-trip");
+  await page.click("#add-trip");
+  assert.equal(await page.locator("#trip-list > li").count(), 2);
+  const codes = await page.locator(".trip-country").evaluateAll((els) => els.map((e) => e.dataset.code));
+  assert.deepEqual(codes, ["", ""], "no country was picked");
+});
+
+test("Up arrow from an empty country field goes to the last country", async (t) => {
+  const { page } = await open(t);
+  await page.click("#add-trip");
+  const field = page.locator(".trip-country").last();
+  await field.press("ArrowDown"); // opens the list
+  await field.press("Escape");
+  await field.press("ArrowUp"); // opens again with no highlight
+  await field.press("ArrowUp");
+  await field.press("Enter");
+  assert.equal(await field.getAttribute("data-code"), "CH");
+});
+
+test("Tab out of the country field moves to the entry date", async (t) => {
+  const { page } = await open(t);
+  await page.click("#add-trip");
+  const field = page.locator(".trip-country").last();
+  await field.click(); // full list, which scrolls
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement.className), "trip-entry");
+});
+
+test("the chosen country's flag stays visible on a narrow phone", async (t) => {
+  const { page } = await open(t, { saved: v2([["BE", "2026-01-01", "2026-01-02"]]) });
+  await page.setViewportSize({ width: 320, height: 700 });
+  const badge = page.locator(".combo-flag-badge");
+  assert.equal(await badge.textContent(), "🇧🇪");
+  const inside = await page.evaluate(() => {
+    const b = document.querySelector(".combo-flag-badge").getBoundingClientRect();
+    const i = document.querySelector(".trip-country").getBoundingClientRect();
+    return b.width > 0 && b.left >= i.left && b.right <= i.right;
+  });
+  assert.ok(inside, "the flag sits inside the field");
 });
 
 /* ---------- Removing ---------- */
@@ -485,6 +529,26 @@ test("another tab's save never moves typing in a date that is valid mid-edit", a
   const value = await entry.inputValue();
   await context.close();
   assert.equal(value, "2026-10-15");
+});
+
+test("focus resting in a row never undoes another tab's edit to that trip", async (t) => {
+  const context = await browser.newContext();
+  const a = await context.newPage();
+  const b = await context.newPage();
+  await a.addInitScript(() => { if (!sessionStorage.getItem("s")) { localStorage.setItem("schengen-90-180-trips", JSON.stringify({ version: 3, trips: [{ id: "a", country: "DE", entry: "2026-11-01", exit: "2026-11-10", ongoing: false }, { id: "b", country: "FR", entry: "2026-10-01", exit: "2026-10-05", ongoing: false }] })); sessionStorage.setItem("s", "1"); } });
+  await a.goto(base);
+  await b.goto(base);
+  await a.locator(".trip-entry").first().focus(); // resting, not typing
+  await pickCountry(b.locator(".trip-country").first(), "IT");
+  await b.locator(".trip-exit").first().fill("2026-11-20");
+  await a.waitForFunction(() => document.querySelector(".trip-country").dataset.code === "IT");
+  assert.equal(await a.locator(".trip-exit").first().inputValue(), "2026-11-20", "the other tab's date shows here");
+  await a.locator(".trip-exit").nth(1).fill("2026-10-06"); // an edit to the other trip
+  const stored = JSON.parse(await a.evaluate(() => localStorage.getItem("schengen-90-180-trips")));
+  await context.close();
+  const first = stored.trips.find((x) => x.id === "a");
+  assert.equal(first.country, "IT");
+  assert.equal(first.exit, "2026-11-20", "this tab's save kept the other tab's edit");
 });
 
 test("Clear all resets when another tab changes the trips", async (t) => {

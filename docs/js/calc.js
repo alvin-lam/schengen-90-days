@@ -123,8 +123,23 @@
 
   var DATA_VERSION = 3;
 
+  /** A new trip id: "t" plus 16 random base-36 characters (about 82 bits). */
   function newTripId() {
-    return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    var out = "t";
+    var cryptoApi = typeof crypto !== "undefined" && crypto.getRandomValues ? crypto : null;
+    var bytes = new Uint32Array(4);
+    if (cryptoApi) cryptoApi.getRandomValues(bytes);
+    else for (var i = 0; i < 4; i++) bytes[i] = Math.floor(Math.random() * 4294967296);
+    for (var j = 0; j < 4; j++) out += ("000000" + bytes[j].toString(36)).slice(-4);
+    return out;
+  }
+
+  /** A new id that is not already in seen, and add it there. */
+  function freshId(seen) {
+    var id;
+    do { id = newTripId(); } while (seen[id]);
+    seen[id] = true;
+    return id;
   }
 
   /** A saved date the page can show, or "" so the visitor can pick again. */
@@ -153,7 +168,7 @@
       }
       return {
         // Every trip needs its own id: the page finds trips by id.
-        id: typeof t.id === "string" && t.id && !seen[t.id] ? (seen[t.id] = true, t.id) : newTripId(),
+        id: typeof t.id === "string" && t.id && !seen[t.id] ? (seen[t.id] = true, t.id) : freshId(seen),
         country: code,
         entry: cleanDate(t.entry),
         // A current stay keeps any departure date, so unticking brings it back.
