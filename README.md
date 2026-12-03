@@ -59,7 +59,7 @@ Live site: https://90days.alltripsconsidered.com/
 - Notes on how days are counted and that the tool is not legal advice.
 - **Rules last checked:** the date the Schengen rules were last reviewed, why Cyprus, Ireland, and the microstates (Andorra, Monaco, San Marino, Vatican City) are not in the country list, a note about the EU Entry/Exit System, that ETIAS has no start date yet, and that Cyprus aims to join on 1 July 2027.
 - A link to the privacy page and the copyright line for All Trips Considered.
-- **Travel Tools** links to the other All Trips Considered tools: Jet Lag & Recovery, My Maps, Point Calculator, Schengen 90/180 (this site, highlighted), and Trip Finder. They appear as buttons on wider screens and as a list on phones.
+- **Travel Tools** links to the other All Trips Considered tools: eSIM, Jet Lag & Recovery, My Maps, Point Calculator, Schengen 90/180 (this site, highlighted), and Trip Finder. They appear as buttons on wider screens and as a list on phones.
 
 ## Privacy
 
